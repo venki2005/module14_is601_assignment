@@ -1,45 +1,40 @@
-# Module 14 Reflection: Calculation BREAD Functionality, Playwright E2E Testing & CI/CD
+# IS601 Final Project Reflection: Advanced Operations, Usage Statistics, Playwright E2E & CI/CD
 
 ## Overview
 
-In Module 14, I extended the FastAPI and SQLAlchemy calculation service with complete **BREAD** (**B**rowse, **R**ead, **E**dit, **A**dd, **D**elete) capabilities across both the REST API and a JWT-authenticated Jinja2 web frontend, verified by automated unit, integration, and Playwright end-to-end tests and deployed via GitHub Actions to Docker Hub.
+For the IS601 Final Project, I extended the FastAPI and SQLAlchemy BREAD calculation application with two new mathematical operations (**Exponentiation** and **Modulus**) and a user-scoped **Usage Summary** analytics feature (`GET /calculations/stats`), integrated across the backend models and Pydantic schemas, Jinja2/Tailwind frontend templates, automated unit/integration/Playwright E2E tests, and GitHub Actions CI/CD deployment to Docker Hub.
 
 ---
 
 ## Key Implementation Highlights
 
-1. **Polymorphic Calculation Models & User-Scoped BREAD Endpoints**
-   - Built all five calculation endpoints under `/calculations` (`POST`, `GET`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}`) protected by `get_current_active_user` so every operation is strictly isolated to the authenticated user.
-   - Leveraged SQLAlchemy polymorphic inheritance (`Addition`, `Subtraction`, `Multiplication`, `Division`) alongside Pydantic v2 schemas (`CalculationCreate`, `CalculationUpdate`, `CalculationResponse`) to validate inputs and reject invalid operations such as division by zero or fewer than two operands before database persistence.
+1. **Polymorphic `Exponentiation` and `Modulus` Models & Validation Schemas**
+   - Added `Exponentiation` (`polymorphic_identity="exponentiation"`) and `Modulus` (`polymorphic_identity="modulus"`) subclasses to `app/models/calculation.py` and registered both in `Calculation.create()`.
+   - Extended `CalculationType` and `CalculationBase.validate_inputs` in `app/schemas/calculation.py` to enforce zero-divisor validation (`Cannot perform modulus by zero`) prior to database persistence, alongside overflow protection in `Exponentiation.get_result()`.
 
-2. **Interactive Frontend Templates**
-   - Implemented `dashboard.html`, `view_calculation.html`, and `edit_calculation.html` using `fetch()` with Bearer JWT tokens stored in `localStorage`.
-   - Added real-time result previewing on the edit page, confirmation prompts before deletion, and structured error banners for client-side and server-side validation feedback.
+2. **User-Scoped Usage Statistics (`GET /calculations/stats`) & Dashboard Summary**
+   - Implemented `GET /calculations/stats` in `app/main.py` using `CalculationStatsResponse` to compute total saved calculations, mean result, average operand count, and most frequently used operation for the authenticated user.
+   - Added a four-card **Usage Summary** panel to `templates/dashboard.html` that refreshes automatically whenever calculations are created, updated, or deleted, and updated `view_calculation.html` and `edit_calculation.html` to render `^` and `%` operator symbols and live previews.
 
-3. **End-to-End Testing with Playwright**
-   - Authored `tests/e2e/test_calculations_bread.py` covering both positive and negative user journeys:
-     - **Positive workflow:** Programmatic user registration, UI login, adding an addition calculation, verifying the row in the history table, inspecting the detail view, editing inputs and verifying the updated result, and deleting the record.
-     - **Negative scenarios:** Client-side validation for insufficient inputs (`< 2` numbers), division-by-zero error rendering (`Cannot divide by zero`), unauthenticated API `401` enforcement, and unauthenticated browser redirection from `/dashboard` to `/login`.
+3. **Three-Tier Automated Testing**
+   - **Unit Tests (`tests/unit/test_calculation.py`):** Verified `Exponentiation` and `Modulus` arithmetic, factory instantiation, single-operand rejection, and modulo-by-zero exceptions.
+   - **Integration Tests (`tests/integration/test_advanced_features.py`):** Verified authenticated `POST /calculations` persistence, `422` validation on `% 0`, and `GET /calculations/stats` aggregation against PostgreSQL.
+   - **Playwright E2E Tests (`tests/e2e/test_calculations_bread.py`):** Validated full BREAD workflows, live UI metrics updates, visual operator rendering, client/server validation errors, and unauthenticated route protection.
 
 ---
 
-## Technical Challenges & Debugging Resolutions
+## Technical Challenges & Resolutions
 
-1. **Python 3.11 & Dependency Resolution**
-   - Newer versions of `dnspython` (`>=2.9.2`) and `cryptography` (`>=50.0.0`) required Python 3.11+ and `cffi>=2.0.0`. Upgrading the `Dockerfile` base image from `python:3.10-slim` to `python:3.11-slim` (matching `.github/workflows/test.yml`) and relaxing the `cffi` pin resolved build-time dependency conflicts cleanly.
-
-2. **Replacing Legacy `aioredis` with `redis.asyncio`**
-   - On Python 3.11, `aioredis==2.0.1` raised `TypeError: duplicate base class TimeoutError` during registration/login imports because `asyncio.TimeoutError` was unified with `builtins.TimeoutError`. Replacing `aioredis` with `redis>=5.0.0` (`import redis.asyncio as aioredis`) restored full compatibility without changing application logic.
-
-3. **Starlette `TemplateResponse` Signature Update**
-   - Newer Starlette versions expect `request` as the first argument in `templates.TemplateResponse(request=request, name="...", context={...})`. Updating the HTML route handlers in `app/main.py` resolved `TypeError: unhashable type: 'dict'` on page loads.
-
-4. **Rendering FastAPI `422 Unprocessable Entity` Validation Arrays in the UI**
-   - When Pydantic validation fails, FastAPI returns `detail` as an array of error objects rather than a single string, which initially rendered as `[object Object]` in the frontend alert banner. Updating `register.html` and `dashboard.html` to format `Array.isArray(data.detail)` into readable messages fixed both user feedback and the Playwright negative assertion for division by zero.
+1. **FastAPI Route Ordering for `/calculations/stats`**
+   - Placing `GET /calculations/stats` after `GET /calculations/{calc_id}` causes FastAPI to treat `"stats"` as a path parameter and fail UUID parsing with HTTP `400`. Defining `/calculations/stats` above `/calculations/{calc_id}` ensured clean route resolution.
+2. **Playwright Compatibility on GitHub Actions Ubuntu Runners**
+   - GitHub Actions updated `ubuntu-latest` to Ubuntu 26.04, which `playwright==1.50.0` did not yet support for `--with-deps`. Pinning the test runner to `runs-on: ubuntu-24.04` in `.github/workflows/test.yml` restored reliable headless Chromium execution.
+3. **Updating Legacy Negative Factory Tests**
+   - Previously, `test_calculation_factory_invalid_type` used `'modulus'` as an example unsupported operation. Updating that negative test to `'square_root'` and removing the duplicate copy in `tests/integration/` aligned the entire test suite (`90 passed`) with the newly supported `Modulus` model.
 
 ---
 
 ## CI/CD & Verification
 
-- **Local Verification:** All `101` automated tests (unit, integration, and Playwright E2E) pass locally against PostgreSQL 17.
-- **GitHub Actions & Docker Hub:** Pushing to `main` triggers the three-stage pipeline (`test` -> `security` Trivy scan -> `deploy`), building and publishing multi-architecture (`linux/amd64`, `linux/arm64`) images to `vrv7222/module14_is601_assignment:latest`.
+- **Local Verification:** All `90` automated tests (unit, integration, and Playwright E2E) pass locally against PostgreSQL 17.
+- **GitHub Actions & Docker Hub:** Pushing to `main` triggers the three-stage pipeline (`test` -> `security` Trivy scan -> `deploy`), building and publishing multi-architecture (`linux/amd64`, `linux/arm64`) images to `venki2005/final_project_is601:latest`.

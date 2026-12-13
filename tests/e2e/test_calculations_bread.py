@@ -38,19 +38,25 @@ def logged_in_page(page: Page, fastapi_server):
 
 @pytest.mark.e2e
 def test_bread_positive_workflow(logged_in_page: Page):
-    """Test Add, Browse, Read, Edit, and Delete end-to-end on the dashboard."""
+    """Test Add, Browse, Read, Edit, Delete, and Usage Summary stats end-to-end."""
     page = logged_in_page
+
+    # Initial stats check
+    expect(page.locator("#statTotalCalculations")).to_have_text("0")
 
     # 1. ADD: Create an addition calculation (10 + 20 + 5 = 35)
     page.select_option("#calcType", "addition")
     page.fill("#calcInputs", "10, 20, 5")
     page.click("#calculationForm button[type='submit']")
 
-    # 2. BROWSE: Verify the new row appears in the history table
+    # 2. BROWSE & STATS: Verify row and updated summary metrics
     first_row = page.locator("#calculationsTable tr").first
     expect(first_row).to_contain_text("addition")
     expect(first_row).to_contain_text("10, 20, 5")
     expect(first_row).to_contain_text("35")
+    expect(page.locator("#statTotalCalculations")).to_have_text("1")
+    expect(page.locator("#statAverageResult")).to_have_text("35")
+    expect(page.locator("#statMostUsed")).to_have_text("addition")
 
     # 3. READ: Click View and verify details on /dashboard/view/{id}
     first_row.locator("a:has-text('View')").click()
@@ -65,7 +71,6 @@ def test_bread_positive_workflow(logged_in_page: Page):
     expect(page.locator("#previewResult")).to_contain_text("150")
     page.click("#editCalculationForm button[type='submit']")
 
-    # Wait for redirect back to view page and verify updated result
     page.wait_for_url("**/dashboard/view/*", timeout=10000)
     expect(page.locator("#calcDetails")).to_contain_text("150")
     page.click("a:has-text('Dashboard')")
@@ -75,11 +80,45 @@ def test_bread_positive_workflow(logged_in_page: Page):
     page.on("dialog", lambda dialog: dialog.accept())
     page.locator("#calculationsTable tr").first.locator("button.delete-calc").click()
     expect(page.locator("#calculationsTable")).to_contain_text("No calculations found")
+    expect(page.locator("#statTotalCalculations")).to_have_text("0")
+
+
+@pytest.mark.e2e
+def test_advanced_operations_workflow(logged_in_page: Page):
+    """Test Exponentiation and Modulus operations and live preview in the UI."""
+    page = logged_in_page
+
+    # Create Exponentiation: 2 ^ 4 = 16
+    page.select_option("#calcType", "exponentiation")
+    page.fill("#calcInputs", "2, 4")
+    page.click("#calculationForm button[type='submit']")
+
+    exp_row = page.locator("#calculationsTable tr").first
+    expect(exp_row).to_contain_text("exponentiation")
+    expect(exp_row).to_contain_text("16")
+
+    # Create Modulus: 17 % 5 = 2
+    page.select_option("#calcType", "modulus")
+    page.fill("#calcInputs", "17, 5")
+    page.click("#calculationForm button[type='submit']")
+
+    mod_row = page.locator("#calculationsTable tr").nth(1)
+    expect(mod_row).to_contain_text("modulus")
+    expect(mod_row).to_contain_text("2")
+
+    # Verify Usage Summary reflects both operations (average of 16 and 2 = 9)
+    expect(page.locator("#statTotalCalculations")).to_have_text("2")
+    expect(page.locator("#statAverageResult")).to_have_text("9")
+
+    # Verify View page displays '^' symbol for exponentiation
+    exp_row.locator("a:has-text('View')").click()
+    expect(page.locator("#calculationVisual")).to_contain_text("^")
+    expect(page.locator("#calcDetails")).to_contain_text("16")
 
 
 @pytest.mark.e2e
 def test_bread_negative_scenarios(logged_in_page: Page):
-    """Test invalid inputs, division by zero, and unauthorized access."""
+    """Test invalid inputs, division/modulus by zero, and unauthorized access."""
     page = logged_in_page
 
     # Negative 1: Fewer than two numbers entered
@@ -96,13 +135,19 @@ def test_bread_negative_scenarios(logged_in_page: Page):
     page.click("#calculationForm button[type='submit']")
     expect(page.locator("#errorAlert")).to_contain_text("Cannot divide by zero")
 
-    # Negative 3: Unauthenticated API request returns 401
+    # Negative 3: Modulus by zero
+    page.select_option("#calcType", "modulus")
+    page.fill("#calcInputs", "100, 0")
+    page.click("#calculationForm button[type='submit']")
+    expect(page.locator("#errorAlert")).to_contain_text("Cannot perform modulus by zero")
+
+    # Negative 4: Unauthenticated API request returns 401
     req = urllib.request.Request(f"{BASE_URL}/calculations", method="GET")
     with pytest.raises(urllib.error.HTTPError) as exc_info:
         urllib.request.urlopen(req)
     assert exc_info.value.code == 401
 
-    # Negative 4: Unauthenticated browser visit to /dashboard redirects to /login
+    # Negative 5: Unauthenticated browser visit to /dashboard redirects to /login
     page.evaluate("localStorage.clear()")
     page.goto(f"{BASE_URL}/dashboard")
     page.wait_for_url(f"{BASE_URL}/login")

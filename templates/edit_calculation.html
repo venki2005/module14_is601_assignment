@@ -288,17 +288,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         result = inputs.reduce((a, b) => a * b, 1);
         break;
       case 'division':
-        // Avoid division by zero
         if (inputs.some((value, index) => index > 0 && value === 0)) {
           return 'Cannot divide by zero';
         }
         result = inputs.reduce((a, b, i) => i === 0 ? a : a / b, inputs[0]);
         break;
+      case 'exponentiation':
+        result = inputs.reduce((a, b, i) => i === 0 ? a : Math.pow(a, b), inputs[0]);
+        break;
+      case 'modulus':
+        if (inputs.some((value, index) => index > 0 && value === 0)) {
+          return 'Cannot perform modulus by zero';
+        }
+        result = inputs.reduce((a, b, i) => i === 0 ? a : a % b, inputs[0]);
+        break;
       default:
         return 'Unknown operation';
     }
     
-    // Format the result nicely
     return typeof result === 'number' ? 
       (Math.abs(result) < 0.0001 && result !== 0) ? 
         result.toExponential(4) : 
@@ -329,6 +336,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         break;
       case 'division':
         operator = '÷';
+        break;
+      case 'exponentiation':
+        operator = '^';
+        break;
+      case 'modulus':
+        operator = '%';
         break;
       default:
         operator = '?';
@@ -459,8 +472,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     
     // Check for division by zero
+    
     if (calcTypeInput.value === 'division' && newInputs.some((value, index) => index > 0 && value === 0)) {
       showError('Division by zero is not allowed.');
+      return;
+    }
+    if (calcTypeInput.value === 'modulus' && newInputs.some((value, index) => index > 0 && value === 0)) {
+      showError('Modulus by zero is not allowed.');
       return;
     }
 

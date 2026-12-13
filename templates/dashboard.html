@@ -54,6 +54,8 @@
           <option value="subtraction">Subtraction</option>
           <option value="multiplication">Multiplication</option>
           <option value="division">Division</option>
+          <option value="exponentiation">Exponentiation</option>
+          <option value="modulus">Modulus</option>
         </select>
       </div>
       <!-- Inputs -->
@@ -88,6 +90,38 @@
   </form>
 </div>
 
+<!-- Usage Statistics & Summary Card -->
+<div 
+  id="statsSection"
+  class="bg-white shadow-lg rounded-lg mb-6 p-6 
+         transition-all duration-300 hover:shadow-xl border border-gray-100"
+>
+  <h2 class="text-xl font-bold mb-4 text-gray-800 flex items-center">
+    <svg class="w-5 h-5 mr-2 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+    </svg>
+    Usage Summary
+  </h2>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-blue-50 border border-blue-100 rounded-lg p-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-blue-800">Total Calculations</p>
+      <p id="statTotalCalculations" class="text-2xl font-bold text-blue-700 mt-1">0</p>
+    </div>
+    <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-600">Average Result</p>
+      <p id="statAverageResult" class="text-2xl font-bold text-gray-800 mt-1">0</p>
+    </div>
+    <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-600">Avg. Inputs / Calc</p>
+      <p id="statAverageOperands" class="text-2xl font-bold text-gray-800 mt-1">0</p>
+    </div>
+    <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-600">Most Used Operation</p>
+      <p id="statMostUsed" class="text-2xl font-bold text-gray-800 mt-1 capitalize">—</p>
+    </div>
+  </div>
+</div>
+
 <!-- Calculations History Card -->
 <div 
   class="bg-white shadow-lg rounded-lg p-6 transition-all duration-300
@@ -103,43 +137,14 @@
     <table class="min-w-full table-auto">
       <thead class="bg-gray-50">
         <tr>
-          <th 
-            class="px-6 py-3 text-left text-xs font-semibold 
-                   text-gray-700 uppercase tracking-wider"
-          >
-            Type
-          </th>
-          <th 
-            class="px-6 py-3 text-left text-xs font-semibold 
-                   text-gray-700 uppercase tracking-wider"
-          >
-            Inputs
-          </th>
-          <th 
-            class="px-6 py-3 text-left text-xs font-semibold 
-                   text-gray-700 uppercase tracking-wider"
-          >
-            Result
-          </th>
-          <th 
-            class="px-6 py-3 text-left text-xs font-semibold 
-                   text-gray-700 uppercase tracking-wider"
-          >
-            Date
-          </th>
-          <th 
-            class="px-6 py-3 text-left text-xs font-semibold 
-                   text-gray-700 uppercase tracking-wider"
-          >
-            Actions
-          </th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Type</th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Inputs</th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Result</th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Date</th>
+          <th class="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
         </tr>
       </thead>
-      <tbody 
-        id="calculationsTable" 
-        class="bg-white divide-y divide-gray-200"
-      >
-        <!-- Loading state placeholder -->
+      <tbody id="calculationsTable" class="bg-white divide-y divide-gray-200">
         <tr id="loadingRow">
           <td colspan="5" class="px-6 py-10 text-center text-gray-500">
             <div class="flex justify-center items-center">
@@ -151,7 +156,6 @@
             </div>
           </td>
         </tr>
-        <!-- Dynamically injected rows via JS -->
       </tbody>
     </table>
   </div>
@@ -162,19 +166,16 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  // Check if user is logged in
   const token = localStorage.getItem('access_token');
   if (!token) {
     window.location.href = '/login';
     return;
   }
 
-  // Display welcome message in layout nav
   const username = localStorage.getItem('username') || "User";
   const layoutWelcome = document.getElementById('layoutUserWelcome');
   if (layoutWelcome) layoutWelcome.textContent = `Welcome, ${username}!`;
 
-  // Attach logout logic
   const layoutLogoutBtn = document.getElementById('layoutLogoutBtn');
   if (layoutLogoutBtn) {
     layoutLogoutBtn.addEventListener('click', () => {
@@ -185,14 +186,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Alert helper functions
   function showError(msg) {
     const errorAlert = document.getElementById('errorAlert');
     const errorMessage = document.getElementById('errorMessage');
     errorMessage.textContent = msg;
     errorAlert.classList.remove('hidden');
-    
-    // Auto hide after 5 seconds
     setTimeout(() => {
       errorAlert.classList.add('opacity-0');
       setTimeout(() => {
@@ -200,8 +198,6 @@ document.addEventListener('DOMContentLoaded', function() {
         errorAlert.classList.remove('opacity-0');
       }, 300);
     }, 5000);
-    
-    // Scroll to the error message if not visible
     errorAlert.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   
@@ -210,8 +206,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const successMessage = document.getElementById('successMessage');
     successMessage.textContent = msg;
     successAlert.classList.remove('hidden');
-    
-    // Auto hide after 5 seconds
     setTimeout(() => {
       successAlert.classList.add('opacity-0');
       setTimeout(() => {
@@ -219,16 +213,28 @@ document.addEventListener('DOMContentLoaded', function() {
         successAlert.classList.remove('opacity-0');
       }, 300);
     }, 5000);
-    
-    // Scroll to the success message if not visible
     successAlert.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  // Load the calculations from the API
+  async function loadStats() {
+    try {
+      const response = await fetch('/calculations/stats', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!response.ok) return;
+      const stats = await response.json();
+      document.getElementById('statTotalCalculations').textContent = stats.total_calculations;
+      document.getElementById('statAverageResult').textContent = stats.average_result;
+      document.getElementById('statAverageOperands').textContent = stats.average_operands;
+      document.getElementById('statMostUsed').textContent = stats.most_used_operation || '—';
+    } catch (err) {
+      console.error('Failed to load calculation stats:', err);
+    }
+  }
+
   async function loadCalculations() {
     try {
       const tableBody = document.getElementById('calculationsTable');
-      // Show loading indicator
       document.getElementById('loadingRow')?.classList.remove('hidden');
       
       const response = await fetch('/calculations', {
@@ -245,6 +251,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
 
       const calculations = await response.json();
+      await loadStats();
       tableBody.innerHTML = '';
 
       if (calculations.length === 0) {
@@ -268,7 +275,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const row = document.createElement('tr');
         row.classList.add('hover:bg-gray-50', 'transition-colors');
         
-        // Format the date nicely
         const calcDate = new Date(calc.created_at);
         const dateOptions = { year: 'numeric', month: 'short', day: 'numeric' };
         const formattedDate = calcDate.toLocaleDateString(undefined, dateOptions);
@@ -326,14 +332,11 @@ document.addEventListener('DOMContentLoaded', function() {
         tableBody.appendChild(row);
       });
 
-      // Attach delete handlers
       document.querySelectorAll('.delete-calc').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           if (!confirm('Are you sure you want to delete this calculation?')) return;
 
           const calcId = e.target.closest('.delete-calc').dataset.id;
-          
-          // Show loading spinner in the button
           const originalContent = e.target.closest('.delete-calc').innerHTML;
           e.target.closest('.delete-calc').innerHTML = '<svg class="animate-spin h-4 w-4 mr-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Deleting...';
           e.target.closest('.delete-calc').disabled = true;
@@ -354,7 +357,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             showSuccess('Calculation deleted successfully');
-            // Fade out the row before removing it
             const row = e.target.closest('tr');
             row.style.transition = 'opacity 0.5s';
             row.style.opacity = '0';
@@ -363,18 +365,14 @@ document.addEventListener('DOMContentLoaded', function() {
             }, 500);
             
           } catch (err) {
-            // Restore the button
             e.target.closest('.delete-calc').innerHTML = originalContent;
             e.target.closest('.delete-calc').disabled = false;
-            
             showError(err.message || 'Error deleting calculation');
           }
         });
       });
     } catch (err) {
       showError(err.message || 'Error loading calculations');
-      
-      // Show error state in the table
       const tableBody = document.getElementById('calculationsTable');
       tableBody.innerHTML = `
         <tr>
@@ -391,13 +389,10 @@ document.addEventListener('DOMContentLoaded', function() {
           </td>
         </tr>
       `;
-      
-      // Add retry button functionality
       document.getElementById('retryButton')?.addEventListener('click', loadCalculations);
     }
   }
 
-  // Handle form submission for new calculation
   document.getElementById('calculationForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     
@@ -412,16 +407,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (inputs.length < 2) {
       showError('Please enter at least two valid numbers, separated by commas');
-      
-      // Highlight the input field with an error state
       const inputField = document.getElementById('calcInputs');
       inputField.classList.add('border-red-500');
       inputField.focus();
-      
-      // Remove error highlight after 3 seconds or when user types
       setTimeout(() => inputField.classList.remove('border-red-500'), 3000);
       inputField.addEventListener('input', () => inputField.classList.remove('border-red-500'), { once: true });
-      
       return;
     }
 
@@ -430,7 +420,6 @@ document.addEventListener('DOMContentLoaded', function() {
       inputs
     };
 
-    // Show loading state in the button
     submitButton.disabled = true;
     submitButton.innerHTML = '<svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Calculating...';
 
@@ -450,7 +439,6 @@ document.addEventListener('DOMContentLoaded', function() {
           window.location.href = '/login';
           return;
         }
-        
         const errorData = await response.json();
         const errorMsg = Array.isArray(errorData.detail)
           ? errorData.detail.map(err => err.msg).join(', ')
@@ -458,14 +446,12 @@ document.addEventListener('DOMContentLoaded', function() {
         throw new Error(errorMsg);
       }
       
-      // Get the created calculation data
       const result = await response.json();
       
       showSuccess(`Calculation complete: ${result.result}`);
       form.reset();
       loadCalculations();
       
-      // Add a highlight effect to the table to draw attention to the new entry
       setTimeout(() => {
         const tableBody = document.getElementById('calculationsTable');
         if (tableBody.firstChild) {
@@ -479,25 +465,16 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch (error) {
       showError(error.message || 'Error creating calculation');
     } finally {
-      // Restore button state
       submitButton.disabled = false;
       submitButton.innerHTML = originalButtonContent;
     }
   });
 
-  // Initial load
   loadCalculations();
-  
-  // Optional features:
-  
-  // 1. Auto-refresh every 30 seconds
-  // const refreshInterval = setInterval(loadCalculations, 30000);
-  
-  // 2. Add clear form button
+
   const calcInputs = document.getElementById('calcInputs');
   calcInputs.addEventListener('input', function() {
     if (this.value.trim() !== '') {
-      // Show clear button when there's input
       if (!this.nextElementSibling || !this.nextElementSibling.classList.contains('clear-button')) {
         const clearButton = document.createElement('button');
         clearButton.type = 'button';
@@ -508,13 +485,10 @@ document.addEventListener('DOMContentLoaded', function() {
           this.focus();
           clearButton.remove();
         });
-        
-        // Make sure the input's parent is position relative
         this.parentElement.style.position = 'relative';
         this.parentElement.appendChild(clearButton);
       }
     } else if (this.nextElementSibling && this.nextElementSibling.classList.contains('clear-button')) {
-      // Remove clear button when input is empty
       this.nextElementSibling.remove();
     }
   });

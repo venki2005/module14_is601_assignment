@@ -1,3 +1,6 @@
+
+
+
 """
 FastAPI Main Application Module
 
@@ -35,7 +38,7 @@ import uvicorn  # ASGI server for running FastAPI apps
 from app.auth.dependencies import get_current_active_user  # Authentication dependency
 from app.models.calculation import Calculation  # Database model for calculations
 from app.models.user import User  # Database model for users
-from app.schemas.calculation import CalculationBase, CalculationResponse, CalculationUpdate  # API request/response schemas
+from app.schemas.calculation import CalculationBase, CalculationResponse, CalculationUpdate, CalculationStatsResponse  # API request/response schemas
 from app.schemas.token import TokenResponse  # API token schema
 from app.schemas.user import UserCreate, UserResponse, UserLogin  # User schemas
 from app.database import Base, get_db, engine  # Database connection
@@ -264,6 +267,45 @@ def list_calculations(
     calculations = db.query(Calculation).filter(Calculation.user_id == current_user.id).all()
     return calculations
 
+# Usage Statistics & Summary for Authenticated User
+@app.get("/calculations/stats", response_model=CalculationStatsResponse, tags=["calculations"])
+def get_calculation_stats(
+    current_user = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Return summary metrics (total count, average result, average operand count,
+    and per-operation counts) for the authenticated user.
+    """
+    calculations = db.query(Calculation).filter(Calculation.user_id == current_user.id).all()
+    total = len(calculations)
+    if total == 0:
+        return CalculationStatsResponse(
+            total_calculations=0,
+            average_result=0.0,
+            average_operands=0.0,
+            most_used_operation=None,
+            operation_counts={},
+        )
+
+    valid_results = [c.result for c in calculations if c.result is not None]
+    avg_result = round(sum(valid_results) / len(valid_results), 4) if valid_results else 0.0
+    avg_operands = round(sum(len(c.inputs or []) for c in calculations) / total, 2)
+
+    operation_counts: dict[str, int] = {}
+    for calc in calculations:
+        op_type = str(calc.type)
+        operation_counts[op_type] = operation_counts.get(op_type, 0) + 1
+
+    most_used = max(operation_counts.items(), key=lambda item: item[1])[0]
+
+    return CalculationStatsResponse(
+        total_calculations=total,
+        average_result=avg_result,
+        average_operands=avg_operands,
+        most_used_operation=most_used,
+        operation_counts=operation_counts,
+    )
 
 # Read / Retrieve a Specific Calculation by ID
 @app.get("/calculations/{calc_id}", response_model=CalculationResponse, tags=["calculations"])

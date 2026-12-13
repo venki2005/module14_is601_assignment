@@ -1,3 +1,9 @@
+from enum import Enum
+from pydantic import BaseModel, Field, ConfigDict, model_validator, field_validator
+from typing import Dict, List, Optional
+from uuid import UUID
+from datetime import datetime
+
 """
 Calculation Schemas Module
 
@@ -36,6 +42,8 @@ class CalculationType(str, Enum):
     SUBTRACTION = "subtraction"
     MULTIPLICATION = "multiplication"
     DIVISION = "division"
+    EXPONENTIATION = "exponentiation"
+    MODULUS = "modulus"
 
 class CalculationBase(BaseModel):
     """
@@ -127,9 +135,11 @@ class CalculationBase(BaseModel):
         if len(self.inputs) < 2:
             raise ValueError("At least two numbers are required for calculation")
         if self.type == CalculationType.DIVISION:
-            # Prevent division by zero (skip the first value as numerator)
             if any(x == 0 for x in self.inputs[1:]):
                 raise ValueError("Cannot divide by zero")
+        if self.type == CalculationType.MODULUS:
+            if any(x == 0 for x in self.inputs[1:]):
+                raise ValueError("Cannot perform modulus by zero")
         return self
 
     model_config = ConfigDict(
@@ -271,3 +281,10 @@ class CalculationResponse(CalculationBase):
             }
         }
     )
+class CalculationStatsResponse(BaseModel):
+    """Summary usage statistics for the authenticated user's calculations."""
+    total_calculations: int = Field(..., description="Total number of saved calculations")
+    average_result: float = Field(..., description="Mean result across all saved calculations")
+    average_operands: float = Field(..., description="Average number of inputs per calculation")
+    most_used_operation: Optional[str] = Field(None, description="Most frequently used calculation type")
+    operation_counts: Dict[str, int] = Field(default_factory=dict, description="Count of calculations per operation type")
