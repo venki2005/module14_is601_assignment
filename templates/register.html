@@ -251,7 +251,10 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.detail || 'Registration failed');
+                const errorMsg = Array.isArray(data.detail)
+                    ? data.detail.map(err => `${err.loc[err.loc.length - 1]}: ${err.msg}`).join(' | ')
+                    : (data.detail || 'Registration failed');
+                throw new Error(errorMsg);
             }
 
             // Show success message

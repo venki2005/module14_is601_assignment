@@ -88,79 +88,35 @@ templates = Jinja2Templates(directory="templates")
 
 @app.get("/", response_class=HTMLResponse, tags=["web"])
 def read_index(request: Request):
-    """
-    Landing page.
-    
-    Displays the welcome page with links to register and login.
-    """
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="index.html")
 
 @app.get("/login", response_class=HTMLResponse, tags=["web"])
 def login_page(request: Request):
-    """
-    Login page.
-    
-    Displays a form for users to enter credentials and log in.
-    """
-    return templates.TemplateResponse("login.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="login.html")
 
 @app.get("/register", response_class=HTMLResponse, tags=["web"])
 def register_page(request: Request):
-    """
-    Registration page.
-    
-    Displays a form for new users to create an account.
-    """
-    return templates.TemplateResponse("register.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="register.html")
 
 @app.get("/dashboard", response_class=HTMLResponse, tags=["web"])
 def dashboard_page(request: Request):
-    """
-    Dashboard page, listing calculations & new calculation form.
-    
-    This is the main interface after login, where users can:
-    - See all their calculations
-    - Create a new calculation
-    - Access links to view/edit/delete calculations
-    
-    JavaScript in this page calls the API endpoints to fetch and display data.
-    """
-    return templates.TemplateResponse("dashboard.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="dashboard.html")
 
 @app.get("/dashboard/view/{calc_id}", response_class=HTMLResponse, tags=["web"])
 def view_calculation_page(request: Request, calc_id: str):
-    """
-    Page for viewing a single calculation (Read).
-    
-    Part of the BREAD (Browse, Read, Edit, Add, Delete) pattern:
-    - This is the Read page
-    
-    Args:
-        request: The FastAPI request object (required by Jinja2)
-        calc_id: UUID of the calculation to view
-        
-    Returns:
-        HTMLResponse: Rendered template with calculation ID passed to frontend
-    """
-    return templates.TemplateResponse("view_calculation.html", {"request": request, "calc_id": calc_id})
+    return templates.TemplateResponse(
+        request=request,
+        name="view_calculation.html",
+        context={"calc_id": calc_id},
+    )
 
 @app.get("/dashboard/edit/{calc_id}", response_class=HTMLResponse, tags=["web"])
 def edit_calculation_page(request: Request, calc_id: str):
-    """
-    Page for editing a calculation (Update).
-    
-    Part of the BREAD (Browse, Read, Edit, Add, Delete) pattern:
-    - This is the Edit page
-    
-    Args:
-        request: The FastAPI request object (required by Jinja2)
-        calc_id: UUID of the calculation to edit
-        
-    Returns:
-        HTMLResponse: Rendered template with calculation ID passed to frontend
-    """
-    return templates.TemplateResponse("edit_calculation.html", {"request": request, "calc_id": calc_id})
-
+    return templates.TemplateResponse(
+        request=request,
+        name="edit_calculation.html",
+        context={"calc_id": calc_id},
+    )
 
 # ------------------------------------------------------------------------------
 # Health Endpoint
@@ -358,8 +314,15 @@ def update_calculation(
         raise HTTPException(status_code=404, detail="Calculation not found.")
 
     if calculation_update.inputs is not None:
-        calculation.inputs = calculation_update.inputs
-        calculation.result = calculation.get_result()
+        try:
+            calculation.inputs = calculation_update.inputs
+            calculation.result = calculation.get_result()
+        except ValueError as e:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e),
+            )
 
     calculation.updated_at = datetime.utcnow()
     db.commit()
